@@ -45,6 +45,8 @@ data class TravelUiState(
         PlaceCategory.SEHIR
     ),
     val geminiApiKey: String = BuildConfig.GEMINI_API_KEY,
+    val geminiTestStatus: String? = null,
+    val isTestingGemini: Boolean = false,
     val aiPromptText: String = "",
     val isAiPlanning: Boolean = false,
     val aiStatusMessage: String? = null,
@@ -104,6 +106,28 @@ class TravelViewModel(application: Application) : AndroidViewModel(application) 
     )
         private set
 
+    init {
+        preloadDiscoverThumbnails()
+    }
+
+    private fun preloadDiscoverThumbnails() {
+        val city = uiState.activeTrip.city
+        val places = uiState.discoverPlaces.filter { it.thumbnailUrl.isNullOrBlank() }
+        places.forEach { place ->
+            viewModelScope.launch {
+                val media = mediaService.fetchPlaceMedia(place.name, city)
+                val thumb = media.imageUrls.firstOrNull()
+                if (!thumb.isNullOrBlank()) {
+                    uiState = uiState.copy(
+                        discoverPlaces = uiState.discoverPlaces.map { item ->
+                            if (item.id == place.id) item.copy(thumbnailUrl = thumb) else item
+                        }
+                    )
+                }
+            }
+        }
+    }
+
     fun selectTab(tab: AppTab) {
         uiState = uiState.copy(currentTab = tab)
     }
@@ -117,7 +141,30 @@ class TravelViewModel(application: Application) : AndroidViewModel(application) 
     fun updateGeminiApiKey(key: String) {
         val cleaned = key.trim()
         prefs.edit().putString("gemini_api_key", cleaned).apply()
-        uiState = uiState.copy(geminiApiKey = cleaned)
+        uiState = uiState.copy(geminiApiKey = cleaned, geminiTestStatus = null)
+    }
+
+    fun testGeminiConnection() {
+        val key = uiState.geminiApiKey.trim()
+        if (key.isEmpty()) {
+            uiState = uiState.copy(geminiTestStatus = "Önce Gemini API anahtarını gir.")
+            return
+        }
+        uiState = uiState.copy(isTestingGemini = true, geminiTestStatus = "Bağlantı test ediliyor...")
+        viewModelScope.launch {
+            val result = geminiService.testConnection(key)
+            result.onSuccess { modelName ->
+                uiState = uiState.copy(
+                    isTestingGemini = false,
+                    geminiTestStatus = "✓ Bağlantı başarılı ($modelName)"
+                )
+            }.onFailure { err ->
+                uiState = uiState.copy(
+                    isTestingGemini = false,
+                    geminiTestStatus = "Hata: ${err.message ?: "Bağlantı kurulamadı"}"
+                )
+            }
+        }
     }
 
     fun updateAiPrompt(text: String) {
@@ -241,6 +288,7 @@ class TravelViewModel(application: Application) : AndroidViewModel(application) 
                     discoverPlaces = places,
                     geminiPlacesStatus = "Gemini tarafından ${trip.city} için ${places.size} canlı yer önerisi getirildi."
                 )
+                preloadDiscoverThumbnails()
             }.onFailure { err ->
                 uiState = uiState.copy(
                     isLoadingGeminiPlaces = false,
@@ -257,7 +305,8 @@ class TravelViewModel(application: Application) : AndroidViewModel(application) 
             address = stop.city,
             category = stop.category,
             lat = stop.lat,
-            lng = stop.lng
+            lng = stop.lng,
+            initialThumb = null
         )
     }
 
@@ -268,7 +317,8 @@ class TravelViewModel(application: Application) : AndroidViewModel(application) 
             address = place.address,
             category = place.category,
             lat = place.lat,
-            lng = place.lng
+            lng = place.lng,
+            initialThumb = place.thumbnailUrl
         )
     }
 
@@ -278,7 +328,8 @@ class TravelViewModel(application: Application) : AndroidViewModel(application) 
         address: String,
         category: PlaceCategory,
         lat: Double,
-        lng: Double
+        lng: Double,
+        initialThumb: String?
     ) {
         val trip = uiState.activeTrip
         val initial = PlaceDetailUiState(
@@ -291,6 +342,7 @@ class TravelViewModel(application: Application) : AndroidViewModel(application) 
             lng = lng,
             isInSelectedDayPlan = uiState.isPlaceInSelectedDay(title),
             isLoading = true,
+            imageUrls = listOfNotNull(initialThumb),
             richDescription = subtitle
         )
         uiState = uiState.copy(selectedPlaceDetail = initial)
@@ -309,13 +361,14 @@ class TravelViewModel(application: Application) : AndroidViewModel(application) 
             val finalDescription = geminiDesc?.takeIf { it.isNotBlank() }
                 ?: media.wikiSummary?.takeIf { it.isNotBlank() }
                 ?: subtitle
+            val mergedImages = (listOfNotNull(initialThumb) + media.imageUrls).distinct()
 
             val current = uiState.selectedPlaceDetail
             if (current != null && current.title == title) {
                 uiState = uiState.copy(
                     selectedPlaceDetail = current.copy(
                         isLoading = false,
-                        imageUrls = media.imageUrls,
+                        imageUrls = mergedImages,
                         richDescription = finalDescription
                     )
                 )
@@ -471,13 +524,7 @@ class TravelViewModel(application: Application) : AndroidViewModel(application) 
             selectedCategories = uiState.selectedCategories + category,
             snackbarMessage = "${newPlace.name} haritaya kaydedildi."
         )
-    }
-
-    fun focusStopOnMap(stopId: String) {
-        uiState = uiState.copy(
-            focusedStopId = stopId,
-            currentTab = AppTab.HARITA
-        )
+        preloadDiscoverThumbnails()
     }
 
     fun selectDocumentType(type: DocumentType) {

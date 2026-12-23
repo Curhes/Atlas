@@ -30,6 +30,15 @@ class GeminiTravelService {
     @Volatile
     private var cachedWorkingModel: String? = null
 
+    suspend fun testConnection(apiKey: String): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanKey = apiKey.replace("\\s".toRegex(), "")
+            require(cleanKey.isNotEmpty()) { "API anahtarı boş." }
+            callGeminiWithAutoModel(cleanKey, "Sadece 'OK' yaz.", expectJson = false)
+            cachedWorkingModel ?: "gemini"
+        }
+    }
+
     suspend fun generateDailyItinerary(
         apiKey: String,
         city: String,
@@ -129,11 +138,9 @@ class GeminiTravelService {
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val prompt = """
-                $city ($country) şehrindeki "$placeName" hakkında Türkçe, samimi ve bilgilendirici kısa bir gezi rehberi yaz.
-                2 kısa paragraf olsun:
-                1) Buranın tarihi/önemi ve neden görülmesi gerektiği.
-                2) Ziyaret için pratik bir ipucu (en iyi saat, çevre önerisi veya ortalama gezi süresi).
-                Markdown başlık veya yıldız kullanma, düz metin yaz.
+                $city ($country) şehrindeki "$placeName" hakkında Türkçe, akıcı ve bilgilendirici tam 2 veya 3 cümlelik detaylı bir açıklama yaz.
+                Mekanın öne çıkan özelliğini, atmosferini ve ziyaret için kısa bir ipucunu doğal biçimde anlat.
+                Başlık, madde işareti veya yıldız kullanma; yalnızca 2-3 cümlelik düz metin ver.
             """.trimIndent()
             callGeminiWithAutoModel(apiKey.trim(), prompt, expectJson = false).trim()
         }
@@ -160,7 +167,6 @@ class GeminiTravelService {
             }
         }
 
-        // Dynamic discovery via ListModels when all hardcoded model names returned 404
         val discoveredModel = discoverAvailableModel(cleanKey)
             ?: throw (lastError ?: IllegalStateException("Uygun Gemini modeli bulunamadı (404)."))
 

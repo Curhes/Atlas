@@ -50,11 +50,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.tuaatlas.travel.model.DiscoverPlace
 import com.tuaatlas.travel.model.ItineraryStop
 import com.tuaatlas.travel.model.PlaceCategory
@@ -297,6 +299,24 @@ fun HaritaScreen(
                                     modifier = Modifier
                                         .size(32.dp)
                                         .clip(CircleShape)
+                                        .clickable { GoogleMapsExporter.openSingleStop(context, stop) },
+                                    shape = CircleShape,
+                                    color = SageHighlight
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.NearMe,
+                                            contentDescription = "Google Maps'te aç",
+                                            tint = ForestGreen,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Surface(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
                                         .clickable { onRemoveStop(stop.id) },
                                     shape = CircleShape,
                                     color = SoftPillSurface
@@ -476,7 +496,7 @@ fun HaritaScreen(
             }
         }
 
-        // Grouped Discover Places Card
+        // Grouped Discover Places Card with real thumbnail, Maps button, and +/✓ toggle
         item {
             if (filteredPlaces.isEmpty()) {
                 Surface(
@@ -505,6 +525,15 @@ fun HaritaScreen(
                                 place = place,
                                 isInSelectedDay = isAdded,
                                 onCardClick = { onOpenDiscoverPlaceDetail(place) },
+                                onOpenInMaps = {
+                                    GoogleMapsExporter.openSingleLocation(
+                                        context = context,
+                                        name = place.name,
+                                        city = trip.city,
+                                        lat = place.lat,
+                                        lng = place.lng
+                                    )
+                                },
                                 onToggleClick = { onTogglePlaceInDay(place) }
                             )
                             if (idx < filteredPlaces.lastIndex) {
@@ -560,17 +589,21 @@ private fun DiscoverPlaceRow(
     place: DiscoverPlace,
     isInSelectedDay: Boolean,
     onCardClick: () -> Unit,
+    onOpenInMaps: () -> Unit,
     onToggleClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onCardClick)
-            .padding(16.dp),
+            .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Real thumbnail photo on the left with category icon fallback
         Surface(
-            modifier = Modifier.size(62.dp),
+            modifier = Modifier
+                .size(66.dp)
+                .clip(RoundedCornerShape(16.dp)),
             shape = RoundedCornerShape(16.dp),
             color = place.category.accentColor.copy(alpha = 0.12f)
         ) {
@@ -581,10 +614,18 @@ private fun DiscoverPlaceRow(
                     tint = place.category.accentColor,
                     modifier = Modifier.size(24.dp)
                 )
+                if (!place.thumbnailUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = place.thumbnailUrl,
+                        contentDescription = place.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
         }
 
-        Spacer(modifier = Modifier.width(14.dp))
+        Spacer(modifier = Modifier.width(12.dp))
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -594,13 +635,17 @@ private fun DiscoverPlaceRow(
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = place.description,
-                style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
+                style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = place.address,
-                style = MaterialTheme.typography.bodySmall.copy(color = TextTertiary)
+                style = MaterialTheme.typography.bodySmall.copy(color = TextTertiary),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(5.dp))
             val statusText = if (isInSelectedDay) {
                 "BU GÜNÜN PLANINDA ✓ · DETAY İÇİN DOKUN"
             } else {
@@ -616,23 +661,45 @@ private fun DiscoverPlaceRow(
             )
         }
 
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(8.dp))
 
-        Surface(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onToggleClick),
-            shape = CircleShape,
-            color = if (isInSelectedDay) ForestGreen else LimeAccent
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = if (isInSelectedDay) Icons.Outlined.Check else Icons.Outlined.Add,
-                    contentDescription = if (isInSelectedDay) "Plandan çıkar" else "Güne ekle",
-                    tint = if (isInSelectedDay) Color.White else OnLimeDark,
-                    modifier = Modifier.size(20.dp)
-                )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Direct Google Maps button for every place
+            Surface(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onOpenInMaps),
+                shape = CircleShape,
+                color = SageHighlight
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Outlined.NearMe,
+                        contentDescription = "Google Maps'te aç",
+                        tint = ForestGreen,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            // Add / In-Plan toggle button
+            Surface(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onToggleClick),
+                shape = CircleShape,
+                color = if (isInSelectedDay) ForestGreen else LimeAccent
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (isInSelectedDay) Icons.Outlined.Check else Icons.Outlined.Add,
+                        contentDescription = if (isInSelectedDay) "Plandan çıkar" else "Güne ekle",
+                        tint = if (isInSelectedDay) Color.White else OnLimeDark,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
     }

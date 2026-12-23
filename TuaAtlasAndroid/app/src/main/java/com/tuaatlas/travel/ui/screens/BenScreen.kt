@@ -2,8 +2,6 @@ package com.tuaatlas.travel.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
-import com.tuaatlas.travel.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,11 +28,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Flight
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -47,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -54,6 +53,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tuaatlas.travel.R
 import com.tuaatlas.travel.model.PlaceCategory
 import com.tuaatlas.travel.ui.components.CategoryPillChip
 import com.tuaatlas.travel.ui.theme.CardBorder
@@ -77,6 +77,7 @@ fun BenScreen(
     onOpenActiveTrip: () -> Unit,
     onStepGoalChange: (String) -> Unit,
     onGeminiApiKeyChange: (String) -> Unit,
+    onTestGeminiConnection: () -> Unit,
     onToggleCategory: (PlaceCategory) -> Unit,
     onSelectTrip: (String) -> Unit,
     onDeleteTrip: (String) -> Unit,
@@ -246,7 +247,7 @@ fun BenScreen(
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Gezi sekmesindeki rota planlayıcı ve Harita sekmesindeki yer önerileri için Gemini API anahtarını gir (GitHub Secret ile derlendiyse otomatik dolar).",
+                        text = "Gezi sekmesindeki rota planlayıcı, Harita yer önerileri ve durak açıklamaları için Gemini API anahtarını gir (cihazında saklanır).",
                         style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -260,6 +261,30 @@ fun BenScreen(
                         visualTransformation = PasswordVisualTransformation(),
                         shape = RoundedCornerShape(14.dp)
                     )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = onTestGeminiConnection,
+                        enabled = !uiState.isTestingGemini,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, CardBorder)
+                    ) {
+                        Text(
+                            text = if (uiState.isTestingGemini) "Test ediliyor..." else "Bağlantıyı Test Et",
+                            color = ForestGreen,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    if (!uiState.geminiTestStatus.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = uiState.geminiTestStatus,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = if (uiState.geminiTestStatus.startsWith("✓")) ForestGreen else DangerRed,
+                                fontWeight = FontWeight.Medium
+                            )
+                        )
+                    }
                 }
             }
         }
@@ -416,7 +441,7 @@ fun BenScreen(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "SEYAHATİNİN KÜÇÜK YOL ARKADAŞI · 1.1",
+                        text = "SEYAHATİNİN KÜÇÜK YOL ARKADAŞI · 1.3",
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = Color.White.copy(alpha = 0.55f),
                             letterSpacing = 1.sp

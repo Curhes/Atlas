@@ -158,6 +158,7 @@ fun TuaAtlasApp(viewModel: TravelViewModel = viewModel()) {
                     onOpenActiveTrip = { viewModel.selectTab(AppTab.GEZI) },
                     onStepGoalChange = viewModel::updateDailyStepGoal,
                     onGeminiApiKeyChange = viewModel::updateGeminiApiKey,
+                    onTestGeminiConnection = viewModel::testGeminiConnection,
                     onToggleCategory = viewModel::toggleCategory,
                     onSelectTrip = viewModel::selectTrip,
                     onDeleteTrip = viewModel::deleteTrip,

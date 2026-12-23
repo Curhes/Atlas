@@ -105,7 +105,8 @@ data class DiscoverPlace(
     val lat: Double,
     val lng: Double,
     val isSaved: Boolean = true,
-    val isFromGemini: Boolean = false
+    val isFromGemini: Boolean = false,
+    val thumbnailUrl: String? = null
 )
 
 data class TravelDocument(
